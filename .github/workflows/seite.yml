@@ -16,10 +16,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          mkdir seite
+          mkdir seite archive
           cp index.html seite/
-          gh release download karten --dir seite --pattern '*.pmtiles'
-          cd seite && sha256sum -c ../pruefsummen.txt && du -sh .
+          gh release download karten --dir archive --pattern '*.pmtiles'
+          (cd archive && sha256sum -c ../pruefsummen.txt)
+          # Stücke zu 8 MiB; der Ordner trägt den Anfang der Prüfsumme.
+          while read -r summe datei; do
+            ordner="seite/${datei%.pmtiles}-${summe:0:8}"
+            mkdir "$ordner"
+            split -b 8388608 -d -a 3 --additional-suffix=.bin "archive/$datei" "$ordner/"
+            cat "$ordner"/*.bin | cmp - "archive/$datei"
+          done < pruefsummen.txt
+          du -sh seite
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v5
